@@ -10,6 +10,7 @@ A quest tracker with a smart quest route, a GPS with flight paths, a navigation 
 - **GPS**: your own stops plus the quest route, known flight paths when they save time, a panel with direction, distance and arrival time, the route on the minimap, and a stop list next to the world map.
 - **Arrow** to the next stop or the selected quest.
 - **Learned paths**: it remembers where you walk (account wide, all your characters) and the arrow follows those paths when that is shorter than going straight over unknown ground. `/roa trails` shows what it knows, `/roa trails clear` forgets it. The **Paths** button on the world map shows them as a heatmap (blue = once, red = your main roads).
+  Paths you walk often count up to 30% shorter (main roads), and paths within 16 yards of each other count as one road. A continent holds 20,000 points; when it is full, once-walked side lanes fold into the busier road beside them (once per session, out of combat). A route search is spread over several arrow updates, and while you follow it, it searches again only every 10 seconds.
 - **Travel journal**: a compact log per character of where you went, for the Roads page of your own analysis site (maps, heatmaps, replay, time per zone). On by default, switch it off under Learned paths in `/roa`. See *Travel journal data* below.
 - **Route on the world map**: numbered stops with lines between them.
 - **Scrum of Azeroth**: epic groups, the sprint line and priority markers in the tracker. A locked route counts as the sprint.
@@ -51,7 +52,7 @@ Een questlijst met een slimme questroute, een GPS met vliegroutes, een navigatie
 
 Typ `/roa` voor de instellingen. Je instellingen uit CasterKit worden bij de eerste keer inloggen vanzelf overgezet. Alleen de officiële add-on-API: de addon toont informatie en wijst de weg, maar beweegt nooit je personage en neemt nooit zelf quests aan of levert ze in.
 
-**Geleerde paden**: de addon onthoudt waar je loopt (voor al je personages samen). De pijl volgt die paden als dat korter is dan rechtdoor over onbekend terrein. `/roa trails` toont wat hij kent, `/roa trails clear` vergeet het. De knop **Paden** op de wereldkaart toont ze als heatmap (blauw = één keer, rood = je hoofdwegen).
+**Geleerde paden**: de addon onthoudt waar je loopt (voor al je personages samen). De pijl volgt die paden als dat korter is dan rechtdoor over onbekend terrein. `/roa trails` toont wat hij kent, `/roa trails clear` vergeet het. De knop **Paden** op de wereldkaart toont ze als heatmap (blauw = één keer, rood = je hoofdwegen). Paden die je vaak loopt, tellen als hoofdweg (tot 30% korter), en paden binnen 16 yards van elkaar als één weg. Een continent bewaart 20.000 punten; is het vol, dan worden zijpaadjes die je één keer liep samengevoegd met de drukkere weg ernaast.
 
 **Reisdagboek**: per personage een compact logboek van waar je ging, voor de Roads-pagina op je eigen analysesite. Staat standaard aan; uitzetten kan in `/roa` onder Geleerde paden.
 
