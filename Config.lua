@@ -375,7 +375,7 @@ function C:BuildNav(p)
 	p:Check("   " .. L["Say when a zone has a new flight path"], L["One line in the chat, once per flight path."], setting("flights", "newNearby"))
 	p:Gap()
 	p:Header(L["Learned paths"])
-	p:Check(L["Learn paths and follow them"], L["Remembers where you walk (all your characters). The arrow then follows those paths when that is shorter than going straight over unknown ground."], setting("nav", "trails"))
+	p:Check(L["Learn paths and follow them"], L["Remembers where you walk (all your characters). The arrow then follows those paths when that is shorter than going straight over unknown ground. Paths you walk often count as main roads, and paths close together as one road."], setting("nav", "trails"))
 	p:Button(L["Forget learned paths"], function()
 		if RoA.Trails then RoA.Trails:Clear() end
 		RoA:Print(L["Learned paths cleared."])

@@ -5,6 +5,9 @@
 -- points you walked between are linked. The data is account wide, so all your
 -- characters learn together and use it. When following walked paths is shorter
 -- than going straight over unknown ground, the arrow steers along them.
+-- Roads: paths you walk often count shorter (your main roads), paths that run
+-- close together count as one road, and a full continent folds quiet side lanes
+-- into the busy road next to them. A route search runs in small slices.
 -- Read only: it never moves your character and sends nothing anywhere.
 local _, ns = ...
 local RoA = ns.RoA
@@ -19,10 +22,20 @@ local OFF_COST = 1.6     -- unknown ground counts this much longer than a walked
 local NEAR = 80          -- look for paths this far from you and from the target
 local DIRECT = 40        -- closer than this: just go straight
 local LOOKAHEAD = 20     -- steer to a path point at least this far ahead
-local MAX_POINTS = 8000  -- per continent
+local MAX_POINTS = 20000 -- per continent; when full, quiet side lanes of busy roads are folded in
+local MERGE = 12         -- folding: a once-walked point this close to a busier one joins it
+local JOIN = 16          -- paths this close count as one road (both sides of a road, crossings; points lie up to 12 yd apart)
+local JOIN_COST = 1.2    -- the step between two such paths
+local ROAD_BONUS = 0.3   -- your main roads count up to 30% shorter than a path walked once
+local ROAD_VISITS = 6    -- ... from this many walks on
 local CELL = 50          -- grid cell size for finding points nearby
 local RECORD_EVERY = 0.5 -- seconds
 local ROUTE_EVERY = 1    -- seconds between route searches
+local KEEP_PATH = 10     -- while you stay on the way found, search again only after this many seconds
+local ON_PATH = 25       -- yards from the way found that still count as on it
+local NO_PATH_EVERY = 3  -- seconds between searches while no way along paths was found
+local MAX_EXPAND = 6000  -- points looked at per search at most
+local SLICE = 200        -- points looked at per update (the rest on the next updates)
 
 local IsSecret = RoA.IsSecret
 local sqrt, floor, huge = math.sqrt, math.floor, math.huge
@@ -115,6 +128,96 @@ local function nearest(cont, n, w, r)
 end
 
 ---------------------------------------------------------------------------
+-- Joins: points of other paths close by (worked out when needed, not saved).
+-- Walking both sides of a road or crossing a path leaves two lines of points
+-- that never got linked; for the route they are one road.
+---------------------------------------------------------------------------
+local joins = {} -- [cont key][id] = { [other id] = yards }
+
+local function joinsOf(cont, id, pt)
+	local key = tostring(cont)
+	local m = joins[key]
+	if not m then m = {} joins[key] = m end
+	local j = m[id]
+	if j then return j end
+	j = {}
+	local linked = continent(cont).l[id]
+	around(cont, pt[1], pt[2], JOIN, function(other, _, d)
+		if other ~= id and not (linked and linked[other]) then j[other] = d end
+	end)
+	m[id] = j
+	return j
+end
+
+-- a new point: the points near it that already know their joins learn it too
+local function addJoins(cont, id, pt)
+	local m = joins[tostring(cont)]
+	if not m then return end
+	around(cont, pt[1], pt[2], JOIN, function(other, _, d)
+		if other ~= id and m[other] then m[other][id] = d end
+	end)
+end
+
+---------------------------------------------------------------------------
+-- Room: count the points; when a continent is full, fold quiet side lanes
+---------------------------------------------------------------------------
+local counts = {} -- [cont key] = points
+T.compacted = {} -- [cont key] = true: folded once this session
+
+local function count(cont)
+	local key = tostring(cont)
+	if not counts[key] then
+		local n = 0
+		for _ in pairs(continent(cont).p) do n = n + 1 end
+		counts[key] = n
+	end
+	return counts[key]
+end
+
+local function link(c, a, b)
+	c.l[a] = c.l[a] or {}
+	c.l[b] = c.l[b] or {}
+	c.l[a][b] = true
+	c.l[b][a] = true
+end
+
+-- A point walked once with a busier point within MERGE yards is a side lane of
+-- that road: it is folded into the busier one (its links move along). Returns
+-- how many points were folded.
+function T:Compact(cont)
+	local c = continent(cont)
+	local folded = 0
+	local ids = {}
+	for id, pt in pairs(c.p) do
+		if (pt[3] or 1) <= 1 then ids[#ids + 1] = id end
+	end
+	for _, id in ipairs(ids) do
+		local pt = c.p[id]
+		if pt then
+			local into, intoD
+			around(cont, pt[1], pt[2], MERGE, function(other, o, d)
+				if other ~= id and (o[3] or 1) >= 2 and (not intoD or d < intoD) then into, intoD = other, d end
+			end)
+			if into then
+				local target = c.p[into]
+				for nb in pairs(c.l[id] or {}) do
+					c.l[nb] = c.l[nb] or {}
+					c.l[nb][id] = nil
+					local b = c.p[nb]
+					if nb ~= into and b and dist(b[1], b[2], target[1], target[2]) <= MAX_LINK then link(c, nb, into) end
+				end
+				c.l[id] = nil
+				c.p[id] = nil
+				folded = folded + 1
+			end
+		end
+	end
+	local key = tostring(cont)
+	grids[key], joins[key], counts[key] = nil, nil, nil
+	return folded
+end
+
+---------------------------------------------------------------------------
 -- Recording
 ---------------------------------------------------------------------------
 local prev, prevCont, prevN, prevW
@@ -132,13 +235,6 @@ local function canRecord()
 	return true
 end
 
-local function link(c, a, b)
-	c.l[a] = c.l[a] or {}
-	c.l[b] = c.l[b] or {}
-	c.l[a][b] = true
-	c.l[b][a] = true
-end
-
 local function record()
 	if not canRecord() then return breakTrail() end
 	local AR = RoA.Arrow
@@ -153,12 +249,22 @@ local function record()
 		local pt = c.p[id]
 		pt[3] = (pt[3] or 1) + 1
 	else
-		if c.next > MAX_POINTS * 1.5 then return end -- full: stop growing
+		if count(cont) >= MAX_POINTS then
+			-- full: fold quiet side lanes once (out of combat), else stop growing
+			local key = tostring(cont)
+			if InCombatLockdown and InCombatLockdown() then return end
+			if T.compacted[key] then return end
+			T.compacted[key] = true
+			T:Compact(cont)
+			return breakTrail() -- the next step starts a fresh line
+		end
 		id = c.next
 		c.next = id + 1
 		local pt = { floor(n + 0.5), floor(w + 0.5), 1 }
 		c.p[id] = pt
 		addToGrid(cont, id, pt)
+		addJoins(cont, id, pt)
+		counts[tostring(cont)] = count(cont) + 1
 	end
 	if prev and prev ~= id and prevCont == cont then
 		local a = c.p[prev]
@@ -201,6 +307,19 @@ local function heapPop(h)
 	return top[1], top[2]
 end
 
+-- true inside a coroutine (Lua 5.1: running() is nil on the main thread; 5.2+: a flag)
+local function inCoroutine()
+	local co, main = coroutine.running()
+	return co ~= nil and not main
+end
+
+-- A step between two linked points: shorter on your main roads (walked often)
+local function roadFactor(a, b)
+	local v = math.min(a[3] or 1, b[3] or 1)
+	return 1 - ROAD_BONUS * math.min(1, (v - 1) / ROAD_VISITS)
+end
+T.RoadFactor = roadFactor
+
 -- Best way from (pn, pw) to (tn, tw): a list of point ids, the real length
 -- in yards, or nil when going straight is as good.
 local function search(cont, pn, pw, tn, tw)
@@ -228,9 +347,13 @@ local function search(cont, pn, pw, tn, tw)
 	local limit = straight * OFF_COST
 	local best, bestCost, bestReal = nil, limit * 0.95, nil
 	local done = {}
+	local expanded = 0
 	while true do
 		local id, k = heapPop(heap)
 		if not id or k >= bestCost then break end
+		expanded = expanded + 1
+		if expanded > MAX_EXPAND then break end -- keep every search short: the best found so far
+		if expanded % SLICE == 0 and inCoroutine() then coroutine.yield() end
 		if not done[id] then
 			done[id] = true
 			local g = goals[id]
@@ -239,16 +362,19 @@ local function search(cont, pn, pw, tn, tw)
 				if total < bestCost then best, bestCost, bestReal = id, total, real[id] + g end
 			end
 			local a = c.p[id]
+			local function try(nb, step, factor)
+				local nk = k + step * factor
+				if not cost[nb] or nk < cost[nb] then
+					cost[nb], from[nb], real[nb] = nk, id, real[id] + step
+					heapPush(heap, nb, nk)
+				end
+			end
 			for nb in pairs(c.l[id] or {}) do
 				local b = c.p[nb]
-				if b and not done[nb] then
-					local step = dist(a[1], a[2], b[1], b[2])
-					local nk = k + step
-					if not cost[nb] or nk < cost[nb] then
-						cost[nb], from[nb], real[nb] = nk, id, real[id] + step
-						heapPush(heap, nb, nk)
-					end
-				end
+				if b and not done[nb] then try(nb, dist(a[1], a[2], b[1], b[2]), roadFactor(a, b)) end
+			end
+			for nb, d in pairs(joinsOf(cont, id, a)) do
+				if c.p[nb] and not done[nb] then try(nb, d, JOIN_COST) end
 			end
 		end
 	end
@@ -266,20 +392,50 @@ end
 -- Steering: where the arrow should point now
 ---------------------------------------------------------------------------
 local cache = { at = 0 }
+local job -- the search running in slices, if any
 
 -- Returns the point to steer to (north, west) and the path length in yards,
 -- or nil to go straight to the target.
+local function onPath(cont, path, pn, pw)
+	local c = continent(cont)
+	for _, id in ipairs(path) do
+		local pt = c.p[id]
+		if pt and dist(pn, pw, pt[1], pt[2]) <= ON_PATH then return true end
+	end
+	return false
+end
+
 function T:Steer(cont, pn, pw, tn, tw)
 	if not enabled() or not cont then return end
 	local now = GetTime()
 	local moved = cache.pn and dist(pn, pw, cache.pn, cache.pw) or huge
 	local sameTarget = cache.cont == cont and cache.tn == tn and cache.tw == tw
-	if not (sameTarget and now - cache.at < ROUTE_EVERY and moved < 5) then
-		local ok, path, length = pcall(search, cont, pn, pw, tn, tw)
-		if not ok then path = nil end
-		cache.cont, cache.tn, cache.tw, cache.pn, cache.pw, cache.at = cont, tn, tw, pn, pw, now
-		cache.path, cache.length = path, length
+	local age = now - cache.at
+	local fresh = sameTarget and ((age < ROUTE_EVERY and moved < 5)
+		-- on the way found: keep it a while; no way found: try again now and then
+		or (cache.path and age < KEEP_PATH and onPath(cont, cache.path, pn, pw))
+		or (not cache.path and age < NO_PATH_EVERY and moved < ON_PATH))
+	-- a search runs in small slices over several updates, so the game never stutters;
+	-- meanwhile the way found before keeps steering (same target only)
+	if not fresh and not (job and job.cont == cont and job.tn == tn and job.tw == tw) then
+		job = { co = coroutine.create(search), cont = cont, tn = tn, tw = tw, pn = pn, pw = pw, at = now, first = true }
 	end
+	if job then
+		local ok, path, length
+		if job.first then
+			job.first = nil
+			ok, path, length = coroutine.resume(job.co, cont, job.pn, job.pw, tn, tw)
+		else
+			ok, path, length = coroutine.resume(job.co)
+		end
+		if not ok or coroutine.status(job.co) == "dead" then
+			if not ok then path, length = nil, nil end
+			cache.cont, cache.tn, cache.tw, cache.pn, cache.pw, cache.at = job.cont, job.tn, job.tw, job.pn, job.pw, job.at
+			cache.path, cache.length = path, length
+			job = nil
+		end
+	end
+	if not (cache.cont == cont and cache.tn == tn and cache.tw == tw) then return end
 	local path = cache.path
 	if not path then return end
 	local c = continent(cont)
@@ -321,8 +477,12 @@ end
 function T:Clear()
 	RoA.db.trails = {}
 	wipe(grids)
+	wipe(joins)
+	wipe(counts)
+	wipe(T.compacted)
 	breakTrail()
 	cache = { at = 0 }
+	job = nil
 end
 
 function T:OnEnable()
