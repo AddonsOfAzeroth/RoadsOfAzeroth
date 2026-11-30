@@ -14,6 +14,7 @@ A quest tracker with a smart quest route, a GPS with flight paths, a navigation 
 - **Travel journal**: a compact log per character of where you went, for the Roads page of your own analysis site (maps, heatmaps, replay, time per zone). On by default, switch it off under Learned paths in `/roa`. See *Travel journal data* below.
 - **Route on the world map**: numbered stops with lines between them.
 - **Scrum of Azeroth**: epic groups, the sprint line and priority markers in the tracker. A locked route counts as the sprint.
+- **UI scale**: follows the one UI scale of all Addons of Azeroth, like ElvUI's: the slider "UI scale (all Addons of Azeroth)" in Casters of Azeroth (General, 60%-150%); without Casters, the same choice on this add-on's own settings page. Windows stay where they are when the scale changes.
 
 ## Commands
 - `/roa`: settings
