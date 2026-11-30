@@ -194,6 +194,7 @@ function F:BuildPanel()
 	f.note:SetTextColor(unpack(S.colors.muted))
 	f.note:SetText(L["~ = estimated; flown once, the real time is kept."])
 	f:Hide()
+	S:Scaled(f)
 	self.panel = f
 end
 

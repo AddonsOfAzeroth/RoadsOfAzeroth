@@ -74,6 +74,7 @@ local accountDefaults = {
 	language = "auto", -- "auto", "enUS" or "nlNL"
 	font = "roboto",   -- "roboto" or "wow"; Casters of Azeroth's choice wins when loaded
 	fontOutline = false,
+	uiScale = 1, -- own UI scale, used when Casters of Azeroth is not loaded
 }
 
 -- Bumped when the layout of the saved data changes (external tools read it).

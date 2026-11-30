@@ -1540,6 +1540,8 @@ function Q:UpdateItems()
 			if not itemHolder then
 				itemHolder = CreateFrame("Frame", "RoadsOfAzerothQuestItems", UIParent)
 				itemHolder:SetSize(ITEM_SIZE, ITEM_SIZE)
+				-- after a UI scale change: back to the left of the list
+				S:Scaled(itemHolder, nil, function() C_Timer.After(0, function() guard(Q.UpdateItems, Q) end) end)
 			end
 			local p = self.panel
 			local show = p and p:IsShown() and RoA.char.quests.enabled and RoA.char.quests.questItems ~= false
@@ -1547,7 +1549,7 @@ function Q:UpdateItems()
 			-- holder sits left of the list's top, fixed on the screen (not anchored to the list)
 			local left, top = p and p:GetLeft(), p and p:GetTop()
 			if left and top then
-				local s = p:GetEffectiveScale() / UIParent:GetEffectiveScale()
+				local s = p:GetEffectiveScale() / itemHolder:GetEffectiveScale() -- the holder has the UI scale
 				itemHolder:ClearAllPoints()
 				itemHolder:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", left * s - 4, top * s)
 			end

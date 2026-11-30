@@ -29,6 +29,9 @@ end
 RoA.AddTranslations = add
 
 add({
+	["UI scale (all Addons of Azeroth)"] = "UI-schaal (alle Addons of Azeroth)",
+	["Like ElvUI's UI scale: every window and bar of our add-ons follows it."] = "Zoals de UI-schaal van ElvUI: elk venster en elke balk van onze add-ons volgt ze.",
+	["Set in Casters of Azeroth (General)"] = "In te stellen in Casters of Azeroth (Algemeen)",
 	["%dh%02d"] = "%du%02d",
 	["Keybind mode"] = "Keybind-modus",
 	["Shift-click: keybind mode"] = "Shift-klik: keybind-modus",

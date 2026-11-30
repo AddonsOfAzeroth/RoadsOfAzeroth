@@ -109,9 +109,9 @@ end
 function S:AnchorTop(frame, key)
 	local left, right, top = frame:GetLeft(), frame:GetRight(), frame:GetTop()
 	if not (left and right and top) then return end
-	local fs, us = frame:GetEffectiveScale(), UIParent:GetEffectiveScale()
-	left, right, top = left * fs / us, right * fs / us, top * fs / us
-	local w, h = UIParent:GetWidth(), UIParent:GetHeight()
+	-- all in the frame's own units (its scale may differ from UIParent's)
+	local k = UIParent:GetEffectiveScale() / frame:GetEffectiveScale()
+	local w, h = UIParent:GetWidth() * k, UIParent:GetHeight() * k
 	local pt
 	if (left + right) / 2 > w / 2 then
 		pt = { "TOPRIGHT", "UIParent", "TOPRIGHT", math.floor(right - w + 0.5), math.floor(top - h + 0.5) }
@@ -120,7 +120,7 @@ function S:AnchorTop(frame, key)
 	end
 	RoA.char.points[key] = pt
 	frame:ClearAllPoints()
-	frame:SetPoint(pt[1], UIParent, pt[3], pt[4] * us / fs, pt[5] * us / fs)
+	frame:SetPoint(pt[1], UIParent, pt[3], pt[4], pt[5])
 end
 
 ---------------------------------------------------------------------------
@@ -256,12 +256,13 @@ function S:RegisterMover(frame, key, label, defaultFn, anchorTop, sizing)
 		RoA.char.points[key] = { p, "UIParent", rp, math.floor(x + 0.5), math.floor(y + 0.5) }
 	end)
 	o:Hide()
-	self.movers[key] = { frame = frame, overlay = o, defaultFn = defaultFn }
+	self.movers[key] = { frame = frame, overlay = o, anchorTop = anchorTop, defaultFn = defaultFn }
 	if sizing then
 		sizing.parent = o
 		sizing.save = function(f) if anchorTop then S:AnchorTop(f, key) else savePoint(f, key) end end
 		self:AddSizeGrip(frame, sizing)
 	end
+	self:Scaled(frame) -- the UI scale, before the saved point is applied
 	self:ApplyPoint(frame, key)
 end
 
@@ -358,3 +359,169 @@ function S:SkinButton(btn)
 		ch:SetPoint("BOTTOMRIGHT", -1, 1)
 	end
 end
+
+---------------------------------------------------------------------------
+-- UI scale: one value for every window and bar of the Addons of Azeroth,
+-- like ElvUI's UI scale. Casters of Azeroth owns it (its db.uiScale); without
+-- Casters our own db.uiScale counts. A frame stays at its spot on the screen
+-- when the scale changes; protected frames change only out of combat.
+-- S:Scaled(frame, base, save): base = the frame's own scale (number or
+-- function, the UI scale multiplies it), save(frame) = store the new spot
+-- after a change, for frames with a saved point of their own.
+---------------------------------------------------------------------------
+S.SCALE_MIN, S.SCALE_MAX = 0.6, 1.5
+S.scaled = setmetatable({}, { __mode = "k" })
+S.scaleSave = setmetatable({}, { __mode = "k" })
+
+local function casters()
+	local c = _G.CastersOfAzeroth
+	if type(c) == "table" and type(c.db) == "table" then return c end
+end
+
+local function validScale(v)
+	if type(v) ~= "number" or v ~= v then return nil end
+	if v < S.SCALE_MIN then return S.SCALE_MIN end
+	if v > S.SCALE_MAX then return S.SCALE_MAX end
+	return v
+end
+
+-- true when Casters of Azeroth holds the value (its General page has the control)
+function S:ScaleFromCasters()
+	local c = casters()
+	return c ~= nil and c ~= RoA
+end
+
+function S:UIScale()
+	local c = casters()
+	local db = c and c.db or RoA.db
+	return validScale(db and db.uiScale) or 1
+end
+
+-- choices for a settings page: 60% to 150%, plus the current value if it is in between
+function S:ScaleChoices(current)
+	local list, found = {}, false
+	for i = 6, 15 do
+		local v = i / 10
+		if current and math.abs(current - v) < 0.001 then found, v = true, current end
+		list[#list + 1] = v
+	end
+	if current and not found then list[#list + 1] = current table.sort(list) end
+	for i, v in ipairs(list) do list[i] = { v, ("%d%%"):format(math.floor(v * 100 + 0.5)) } end
+	return list
+end
+
+local secret = issecretvalue or function() return false end
+
+local function blocked(frame)
+	return InCombatLockdown() and frame:IsProtected()
+end
+
+-- only a frame hung on the screen by one point can be put back at its spot
+local function onScreen(frame)
+	if frame:GetNumPoints() ~= 1 then return false end
+	local _, rel = frame:GetPoint(1)
+	return rel == nil or rel == UIParent
+end
+
+local function wanted(frame)
+	local base = S.scaled[frame]
+	if type(base) == "function" then base = base() end
+	if type(base) ~= "number" or secret(base) then base = 1 end
+	return base * S:UIScale()
+end
+
+local function round(v) return math.floor(v * 10 + 0.5) / 10 end
+
+local function applyScale(frame, keep)
+	local want = wanted(frame)
+	local cur = frame:GetScale()
+	if not secret(cur) and math.abs(cur - want) < 0.0001 then return end
+	local x, y
+	if keep and onScreen(frame) then
+		local left, top = frame:GetLeft(), frame:GetTop()
+		if left and top and not secret(left) and not secret(top) then
+			local es = frame:GetEffectiveScale()
+			x, y = left * es, top * es -- screen pixels
+		end
+	end
+	frame:SetScale(want)
+	if not x then return end
+	local es = frame:GetEffectiveScale()
+	x, y = round(x / es), round(y / es)
+	frame:ClearAllPoints()
+	frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, y)
+	-- a dragged frame keeps its spot after a reload too
+	for key, m in pairs(S.movers) do
+		if m.frame == frame and RoA.char.points[key] then
+			if m.anchorTop then
+				S:AnchorTop(frame, key)
+			else
+				RoA.char.points[key] = { "TOPLEFT", "UIParent", "BOTTOMLEFT", x, y }
+			end
+		end
+	end
+	local save = S.scaleSave[frame]
+	if save then pcall(save, frame) end
+end
+
+local waiting
+local function later(fn)
+	if RoA.OutOfCombat then
+		RoA:OutOfCombat("aoa-uiscale", fn)
+	else
+		waiting = fn
+	end
+end
+RoA:On("PLAYER_REGEN_ENABLED", function()
+	local fn = waiting
+	waiting = nil
+	if fn then fn() end
+end)
+
+-- keep: true when the scale changed now (frames stay put), false on load
+function S:ApplyScale(keep)
+	if self:ScaleFromCasters() and type(RoA.db) == "table" then
+		RoA.db.uiScale = self:UIScale() -- remembered for when Casters is off
+	end
+	local wait = false
+	for frame in pairs(self.scaled) do
+		if blocked(frame) then wait = true else applyScale(frame, keep) end
+	end
+	if wait then later(function() S:ApplyScale(keep) end) end
+end
+
+function S:Scaled(frame, base, save)
+	if type(frame) ~= "table" or not frame.SetScale then return frame end
+	self.scaled[frame] = base or self.scaled[frame] or true
+	if save then self.scaleSave[frame] = save end
+	if blocked(frame) then
+		later(function() S:ApplyScale(false) end)
+	else
+		applyScale(frame, false)
+	end
+	return frame
+end
+
+-- a frame's point the way saved settings keep it: { point, "UIParent", relPoint, x, y }
+function S:PointOf(frame)
+	local p, _, rp, x, y = frame:GetPoint(1)
+	if p then return { p, "UIParent", rp, x, y } end
+end
+
+-- leave a frame at its own scale (e.g. one that holds Blizzard's frames)
+function S:Unscaled(frame)
+	if type(frame) ~= "table" then return end
+	self.scaled[frame] = nil
+	self.scaleSave[frame] = nil
+	if frame.SetScale and not blocked(frame) then frame:SetScale(1) end
+end
+
+local function onScaleSetting(group)
+	if group == "scale" then S:ApplyScale(true) end
+end
+RoA:Listen("SETTINGS", onScaleSetting)
+RoA:On("PLAYER_LOGIN", function()
+	local c = casters()
+	if c and c ~= RoA and c.Listen then c:Listen("SETTINGS", onScaleSetting) end
+	S:ApplyScale(false)
+end)

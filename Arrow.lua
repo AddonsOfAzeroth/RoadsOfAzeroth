@@ -279,8 +279,11 @@ local function refresh()
 		end
 	end
 	if not frame then return end
-	local scale = num(cfg.scale)
-	frame:SetScale((scale and scale > 0.3 and scale < 3) and scale or 1)
+	-- its own scale times the UI scale of all Addons of Azeroth
+	S:Scaled(frame, function()
+		local scale = num(RoA.char.arrow.scale)
+		return (scale and scale > 0.3 and scale < 3) and scale or 1
+	end)
 	if embedded then
 		frame:Hide()
 	elseif cfg.enabled and target then

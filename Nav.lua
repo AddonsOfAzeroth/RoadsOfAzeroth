@@ -1402,8 +1402,11 @@ function applyPanel()
 	buildPanel()
 	if not panel then return end
 	local want = cfg.enabled and cfg.showPanel and true or false
-	local scale = num(cfg.panelScale)
-	panel:SetScale((scale and scale >= 0.5 and scale <= 2) and scale or 1)
+	S:Scaled(panel, function()
+		local c = db()
+		local scale = c and num(c.panelScale)
+		return (scale and scale >= 0.5 and scale <= 2) and scale or 1
+	end)
 	local unlocked = RoA.char.bars and not RoA.char.bars.locked and not inCombat and not InCombatLockdown()
 	if want and (shown[1] or unlocked or listOpen) then
 		if not panel:IsShown() then

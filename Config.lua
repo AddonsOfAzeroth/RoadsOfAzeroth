@@ -211,6 +211,7 @@ function C:CreateWindow()
 	f:SetScript("OnDragStart", f.StartMoving)
 	f:SetScript("OnDragStop", f.StopMovingOrSizing)
 	S:Backdrop(f, 0.95)
+	S:Scaled(f)
 	f:Hide()
 	tinsert(UISpecialFrames, "RoadsOfAzerothConfig")
 
@@ -304,6 +305,14 @@ function C:BuildGeneral(p)
 		function() return RoA.db.fontOutline end,
 		function(v) RoA.db.fontOutline = v end)
 	p:Note(L["Reload the UI to apply the language and font everywhere. With Casters of Azeroth loaded, its font settings are used."])
+	if S:ScaleFromCasters() then
+		p:Note(L["UI scale (all Addons of Azeroth)"] .. ": " .. L["Set in Casters of Azeroth (General)"])
+	else
+		p:Choice(L["UI scale (all Addons of Azeroth)"], function() return S:ScaleChoices(S:UIScale()) end,
+			function() return S:UIScale() end,
+			function(v) RoA.db.uiScale = v; RoA:Fire("SETTINGS", "scale") end)
+		p:Note(L["Like ElvUI's UI scale: every window and bar of our add-ons follows it."])
+	end
 end
 
 function C:BuildQuests(p)
