@@ -1556,6 +1556,10 @@ local function minimapSquare()
 	return shape == "SQUARE"
 end
 
+-- shared with Gather.lua (ore nodes on the minimap)
+NV.MinimapRadius = minimapYards
+NV.MinimapSquare = minimapSquare
+
 local function mmPin(i)
 	local p = mmPins[i]
 	if p then return p end

@@ -55,6 +55,11 @@ local charDefaults = {
 		pickupOpen = false, -- folded open or not
 	},
 	journal = { enabled = true }, -- travel journal per character (Journal.lua, account data)
+	gather = {          -- Gather.lua: ore nodes you mined (account data in RoadsOfAzerothDB.gather)
+		enabled = true,  -- remember where you mine and skin
+		mapPins = true,  -- ore nodes on the world map
+		minimap = true,  -- ore nodes near you on the minimap
+	},
 	map = {
 		enabled = true, -- route on the world map
 		route = true,
@@ -366,11 +371,17 @@ SlashCmdList.ROADSOFAZEROTH = function(msg)
 	elseif msg == "trails clear" then
 		RoA.Trails:Clear()
 		RoA:Print(L["Learned paths cleared."])
+	elseif msg == "mining" or msg:match("^mining ") then
+		if RoA.Mining then RoA.Mining:Slash(msg:match("^mining%s+(.+)$")) end
+	elseif msg == "nodes" then
+		local n, maps, skins = RoA.Gather:Stats()
+		RoA:Print(L["Ore nodes: %d on %d map(s). Skinned: %d times. /roa mining opens the mining guide."]:format(n, maps, skins))
 	elseif msg == "debug" then
 		RoA.debug = not RoA.debug
 		RoA:Print("debug " .. (RoA.debug and "on" or "off"))
 	else
 		RoA:Print(L["/roa: settings. /roa recalc: plan the route again. /roa clear: clear the GPS route. /roa unlock: move the frames."])
+		RoA:Print(L["/roa mining: mining guide. /roa mining way: the arrow to a good zone. /roa mining route: a route through the ore nodes here. /roa nodes: what it knows."])
 	end
 end
 

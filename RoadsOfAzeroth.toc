@@ -28,6 +28,8 @@ NextStep.lua
 Flights.lua
 Map.lua
 TrailsMap.lua
+Gather.lua
+Mining.lua
 API.lua
 Config.lua
 HubEntry.lua

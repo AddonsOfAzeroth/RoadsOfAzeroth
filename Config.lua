@@ -355,6 +355,13 @@ function C:BuildMap(p)
 	local getA, setA = setting("arrow", "scale")
 	p:Slider(L["Arrow size"], 0.6, 1.6, 0.05, getA, setA, function(v) return ("%d%%"):format(v * 100 + 0.5) end)
 	p:Slider(L["Arrived within"], 5, 40, 1, setting("arrow", "arriveYards"))
+	p:Gap()
+	p:Header(L["Gathering"])
+	p:Check(L["Remember where I mine and skin"], L["Saves the spot of every ore node you mine (all your characters, per map) and counts in which zones you skin. Only your own casts and loot are read."], setting("gather", "enabled"))
+	p:Check("   " .. L["Ore nodes on the world map"], L["A small dot per node, coloured by ore. Click: the arrow points there. Shift-click: forget the node."], setting("gather", "mapPins"))
+	p:Check("   " .. L["Ore nodes on the minimap"], L["The nodes you know near you."], setting("gather", "minimap"))
+	p:Button(L["Mining guide"], function() if RoA.Mining then RoA.Mining:Toggle() end end)
+	p:Gap()
 	p:Note(L["Click a quest (title or lines) to make it your target: the arrow points to it (click again for the route). Shift-click opens it in the quest log, Alt-click opens its details in Scrum of Azeroth, Ctrl-click adds it to the navigation route. Right-click the title folds it."])
 end
 
@@ -468,4 +475,14 @@ RoA.AddTranslations({
 	["Open Roads of Azeroth settings"] = "Instellingen van Roads of Azeroth openen",
 	["Your quest list, route and GPS settings were moved over from CasterKit."] = "Je questlijst-, route- en GPS-instellingen zijn overgezet vanuit CasterKit.",
 	["/roa: settings. /roa recalc: plan the route again. /roa clear: clear the GPS route. /roa unlock: move the frames."] = "/roa: instellingen. /roa recalc: route opnieuw plannen. /roa clear: GPS-route wissen. /roa unlock: kaders verplaatsen.",
+	["/roa mining: mining guide. /roa mining way: the arrow to a good zone. /roa mining route: a route through the ore nodes here. /roa nodes: what it knows."] = "/roa mining: mijnbouwgids. /roa mining way: de pijl naar een goede zone. /roa mining route: een route langs de ertsplekken hier. /roa nodes: wat hij kent.",
+	["Ore nodes: %d on %d map(s). Skinned: %d times. /roa mining opens the mining guide."] = "Ertsplekken: %d op %d kaart(en). Gevild: %d keer. /roa mining opent de mijnbouwgids.",
+	["Gathering"] = "Verzamelen",
+	["Remember where I mine and skin"] = "Onthouden waar ik hak en vil",
+	["Saves the spot of every ore node you mine (all your characters, per map) and counts in which zones you skin. Only your own casts and loot are read."] = "Bewaart de plek van elke ertsader die je hakt (al je karakters, per kaart) en telt in welke zones je vilt. Alleen je eigen casts en buit worden gelezen.",
+	["Ore nodes on the world map"] = "Ertsplekken op de wereldkaart",
+	["A small dot per node, coloured by ore. Click: the arrow points there. Shift-click: forget the node."] = "Een stipje per plek, gekleurd per erts. Klik: de pijl wijst erheen. Shift-klik: de plek vergeten.",
+	["Ore nodes on the minimap"] = "Ertsplekken op de minimap",
+	["The nodes you know near you."] = "De plekken die je kent in je buurt.",
+	["Mining guide"] = "Mijnbouwgids",
 })

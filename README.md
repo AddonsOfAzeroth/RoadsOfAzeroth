@@ -13,6 +13,8 @@ A quest tracker with a smart quest route, a GPS with flight paths, a navigation 
   Paths you walk often count up to 30% shorter (main roads), and paths within 16 yards of each other count as one road. A continent holds 20,000 points; when it is full, once-walked side lanes fold into the busier road beside them (once per session, out of combat). A route search is spread over several arrow updates, and while you follow it, it searches again only every 10 seconds.
 - **Travel journal**: a compact log per character of where you went, for the Roads page of your own analysis site (maps, heatmaps, replay, time per zone). On by default, switch it off under Learned paths in `/roa`. See *Travel journal data* below.
 - **Route on the world map**: numbered stops with lines between them.
+- **Ore nodes**: every ore node you mine is remembered (account wide, per map; casts close together count as one node with a count) and shown as a small dot on the world map and the minimap, coloured by ore. Click a dot: the arrow points there. Shift-click: forget it. Skinning is counted per zone (with the beast). Switch it on or off under *Gathering* in `/roa` (Map and arrow).
+- **Mining guide** (`/roa mining`): your Mining skill, the ore to mine now and until when, rare ores in the same places, the zones for your level and faction (nearest first), which bars give skill when you smelt, and when to visit the trainer. *Show me the way* points the arrow to the nearest good zone (a node you know there, else the middle of the zone). *Route: nodes here* puts the nodes you know in this zone in your GPS route, in a short walking order.
 - **Scrum of Azeroth**: epic groups, the sprint line and priority markers in the tracker. A locked route counts as the sprint.
 - **UI scale**: follows the one UI scale of all Addons of Azeroth, like ElvUI's: the slider "UI scale (all Addons of Azeroth)" in Casters of Azeroth (General, 60%-150%); without Casters, the same choice on this add-on's own settings page. Windows stay where they are when the scale changes.
 
@@ -21,9 +23,11 @@ A quest tracker with a smart quest route, a GPS with flight paths, a navigation 
 - `/roa recalc`: plan the route again from where you are
 - `/roa clear`: clear the GPS route
 - `/roa unlock` / `/roa lock`: move the frames
+- `/roa mining`: the mining guide; `/roa mining way`: the arrow to a good zone; `/roa mining route` / `/roa mining clear`: a route through the ore nodes here, or clear it
+- `/roa nodes`: how many ore nodes it knows
 
 ## Within the rules
-Only the official add-on API. It shows information and points the way; it never moves your character, accepts or turns in quests, or casts anything. WoW gives add-ons no terrain or path data, so paths are learned only from your own position while you walk.
+Only the official add-on API. It shows information and points the way; it never moves your character, accepts or turns in quests, or casts anything. For gathering it only reads your own casts and loot: it never mines, skins, loots or targets for you. WoW gives add-ons no terrain or path data, so paths are learned only from your own position while you walk.
 
 ## Coming from CasterKit
 Your quest list, route, GPS and arrow settings, the learned kill and drop data, and the frame positions are copied over automatically on the first login.
@@ -31,7 +35,7 @@ Your quest list, route, GPS and arrow settings, the learned kill and drop data, 
 ## API
 `RoadsOfAzeroth.API` (with a `version` field) offers `GetRoutePlan`, `IsRouteLocked`, `GetFrozenRoute`, `SetFrozenRoute`, `Recalculate`, `RequestReplan`, `LockRoute`, `GetRouteStrategies`, `GetRouteStrategy`, `SetRouteStrategy`, `HasTracker`, `SelectQuest`, `SelectedQuest`, `OpenQuest`, `AddStop`, `PointTo`, `ClearRoute`, `RegisterEpicProvider`, `NotifyEpicsChanged` and `ToggleConfig`. It also has CallbackHandler events: `ROA_ROUTE_CHANGED` and `ROA_ROUTE_RECALCULATED`.
 
-Saved data lives in `RoadsOfAzerothDB` (account; learned paths in `trails`, the travel journal in `journal`) and `RoadsOfAzerothCharDB` (character; groups `quests`, `nav`, `journal`, `map`, `arrow`, `questLearn`, `points`).
+Saved data lives in `RoadsOfAzerothDB` (account; learned paths in `trails`, the travel journal in `journal`, ore nodes and skinning in `gather`) and `RoadsOfAzerothCharDB` (character; groups `quests`, `nav`, `journal`, `map`, `arrow`, `questLearn`, `points`).
 
 ## Travel journal data
 Saved in `RoadsOfAzerothDB.journal`:
@@ -54,6 +58,8 @@ Een questlijst met een slimme questroute, een GPS met vliegroutes, een navigatie
 Typ `/roa` voor de instellingen. Je instellingen uit CasterKit worden bij de eerste keer inloggen vanzelf overgezet. Alleen de officiële add-on-API: de addon toont informatie en wijst de weg, maar beweegt nooit je personage en neemt nooit zelf quests aan of levert ze in.
 
 **Geleerde paden**: de addon onthoudt waar je loopt (voor al je personages samen). De pijl volgt die paden als dat korter is dan rechtdoor over onbekend terrein. `/roa trails` toont wat hij kent, `/roa trails clear` vergeet het. De knop **Paden** op de wereldkaart toont ze als heatmap (blauw = één keer, rood = je hoofdwegen). Paden die je vaak loopt, tellen als hoofdweg (tot 30% korter), en paden binnen 16 yards van elkaar als één weg. Een continent bewaart 20.000 punten; is het vol, dan worden zijpaadjes die je één keer liep samengevoegd met de drukkere weg ernaast.
+
+**Erts en mijnbouw**: elke ertsader die je hakt wordt onthouden (voor al je personages, per kaart) en verschijnt als stipje op de wereldkaart en de minimap. Klik op een stipje: de pijl wijst erheen. `/roa mining` opent de mijnbouwgids: je vaardigheid, welk erts nu en tot wanneer, de zones voor je level, welke staven vaardigheid geven bij het smelten, en *Wijs me de weg* naar de dichtstbijzijnde goede zone. Villen wordt per zone geteld. Aan of uit onder *Verzamelen* in `/roa`.
 
 **Reisdagboek**: per personage een compact logboek van waar je ging, voor de Roads-pagina op je eigen analysesite. Staat standaard aan; uitzetten kan in `/roa` onder Geleerde paden.
 
