@@ -23,6 +23,7 @@ A quest tracker with a smart quest route, a GPS with flight paths, a navigation 
 - `/roa recalc`: plan the route again from where you are
 - `/roa clear`: clear the GPS route
 - `/roa unlock` / `/roa lock`: move the frames
+- `/azeroth unlock` / `/azeroth lock`: without Casters of Azeroth, unlock or lock the frames of all Addons of Azeroth at once (the unlock above does the same then). Not in combat, not saved: after `/reload` everything is locked again. With Casters loaded, Casters' own lock applies, and `/azeroth unlock` unlocks that one.
 - `/roa mining`: the mining guide; `/roa mining way`: the arrow to a good zone; `/roa mining route` / `/roa mining clear`: a route through the ore nodes here, or clear it
 - `/roa nodes`: how many ore nodes it knows
 
