@@ -396,3 +396,65 @@ do
 		C_Timer.After(3, function() RoA:Print("|cffff5555blocked:|r " .. tostring(func) .. " (" .. where .. ")") end)
 	end)
 end
+
+---------------------------------------------------------------------------
+-- Without Casters of Azeroth: one lock for all Addons of Azeroth.
+-- /azeroth unlock (or the unlock of any one of them) frees every frame to
+-- drag; /azeroth lock fixes them again. Not saved: locked after a reload.
+-- With Casters of Azeroth its own lock is used, as before.
+---------------------------------------------------------------------------
+do
+	local A = RoA
+	local m = _G.AddonsOfAzerothMovers
+	if type(m) ~= "table" then
+		m = { locked = true, list = {} }
+		_G.AddonsOfAzerothMovers = m
+	end
+	local function casters()
+		local c = _G.CastersOfAzeroth or _G.CasterKit
+		if type(c) == "table" and type(c.char) == "table" and type(c.char.bars) == "table" then return c end
+	end
+	function m.Set(locked)
+		m.locked = locked and true or false
+		local c = casters()
+		if c then
+			c.char.bars.locked = m.locked
+			if c.Fire then pcall(c.Fire, c, "SETTINGS", "bars") end
+		end
+		for _, fn in ipairs(m.list) do pcall(fn) end
+	end
+	m.list[#m.list + 1] = function()
+		if A.Fire then A:Fire("SETTINGS", "bars") end
+		if A.Style and A.Style.UpdateMovers then A.Style:UpdateMovers() end
+	end
+	local ownLocked, ownSet = A.FramesLocked, A.SetFramesLocked
+	function A:FramesLocked()
+		local locked = ownLocked(self)
+		if casters() then return locked end
+		return locked and m.locked
+	end
+	if ownSet then
+		function A:SetFramesLocked(locked)
+			ownSet(self, locked)
+			if not casters() and m.locked ~= (locked and true or false) then m.Set(locked) end
+		end
+	end
+	SLASH_ADDONSOFAZEROTHMOVERS1 = "/azeroth"
+	SlashCmdList.ADDONSOFAZEROTHMOVERS = function(msg)
+		msg = (msg or ""):lower():match("^%s*(.-)%s*$")
+		local nl = GetLocale and GetLocale() == "nlNL"
+		if msg == "unlock" or msg == "lock" then
+			if InCombatLockdown and InCombatLockdown() then
+				return print("Addons of Azeroth: " .. (nl and "niet in gevecht." or "not in combat."))
+			end
+			m.Set(msg == "lock")
+			if msg == "lock" then
+				print("Addons of Azeroth: " .. (nl and "frames vast." or "frames locked."))
+			else
+				print("Addons of Azeroth: " .. (nl and "frames los: sleep ze waar je wilt, /azeroth lock als je klaar bent." or "frames unlocked: drag them where you like, /azeroth lock when done."))
+			end
+		else
+			print("Addons of Azeroth: /azeroth unlock, /azeroth lock")
+		end
+	end
+end
